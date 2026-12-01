@@ -1425,6 +1425,13 @@ img {
   gap: 18px;
 }
 
+.report-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .report-filter .form-grid {
   flex: 1;
   max-width: 620px;
@@ -1740,6 +1747,10 @@ img {
     flex-direction: column;
   }
 
+  .report-filter-actions {
+    justify-content: stretch;
+  }
+
   .report-filter .form-grid {
     max-width: none;
   }
@@ -1806,6 +1817,14 @@ img {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .report-filter-actions {
+    flex-direction: column;
+  }
+
+  .report-filter-actions .button {
+    width: 100%;
   }
 
   .toolbar {
