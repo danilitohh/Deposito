@@ -2,9 +2,6 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children }) {
-  const modalRef = useRef(null);
-  const closeButtonRef = useRef(null);
-  const previousFocusRef = useRef(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -12,20 +9,7 @@ export default function Modal({ open, title, description, onClose, children }) {
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) {
-      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
-      previousFocusRef.current = null;
-      return undefined;
-    }
-
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-
-    const firstControl = modalRef.current?.querySelector(
-      'form input:not([disabled]), form select:not([disabled]), form textarea:not([disabled]), form button:not([disabled])',
-    );
-    (firstControl || closeButtonRef.current)?.focus();
+    if (!open) return undefined;
 
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') onCloseRef.current?.();
@@ -40,14 +24,13 @@ export default function Modal({ open, title, description, onClose, children }) {
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section ref={modalRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-heading">
           <div>
             <h2 id="modal-title">{title}</h2>
             {description && <p>{description}</p>}
           </div>
           <button
-            ref={closeButtonRef}
             className="icon-button"
             type="button"
             aria-label="Cerrar ventana"
