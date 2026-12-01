@@ -2,21 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "frontend": {
-      "root": "frontend/",
-      "routes": [
-        { "src": "/", "dest": "/index.html" },
-        { "src": "/mas", "dest": "/index.html" },
-        { "src": "/ventas", "dest": "/index.html" },
-        { "src": "/ventas/(.*)", "dest": "/index.html" },
-        { "src": "/inventario", "dest": "/index.html" },
-        { "src": "/contactos", "dest": "/index.html" },
-        { "src": "/compras", "dest": "/index.html" },
-        { "src": "/gastos", "dest": "/index.html" },
-        { "src": "/cartera", "dest": "/index.html" },
-        { "src": "/reportes", "dest": "/index.html" },
-        { "src": "/configuracion", "dest": "/index.html" },
-        { "src": "/ayuda", "dest": "/index.html" }
-      ]
+      "root": "frontend/"
     },
     "backend": {
       "root": "backend/",
