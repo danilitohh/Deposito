@@ -22,36 +22,42 @@ export default function MorePage() {
 
       <section className="action-grid action-grid-wide">
         <ActionTile
-          to="/mas"
+          to="/compras"
           icon={Truck}
           title="Compras"
           description="Registra entradas y saldos de proveedores"
         />
         <ActionTile
-          to="/mas"
+          to="/gastos"
           icon={WalletCards}
           title="Gastos"
           description="Arriendo, servicios, transporte y otros"
         />
         <ActionTile
-          to="/mas"
+          to="/cartera"
+          icon={WalletCards}
+          title="Cartera"
+          description="Registra cobros y pagos pendientes"
+        />
+        <ActionTile
+          to="/reportes"
           icon={ChartNoAxesCombined}
           title="Reportes"
           description="Consulta ganancias y pérdidas por periodo"
         />
         <ActionTile
-          to="/mas"
+          to="/ventas"
           icon={ReceiptText}
           title="Comprobantes"
           description="Revisa los comprobantes internos"
         />
         <ActionTile
-          to="/mas"
+          to="/configuracion"
           icon={Settings2}
           title="Configuración"
           description="Ajusta moneda, unidades y preferencias"
         />
-        <NavLink className="action-tile action-tile-muted" to="/mas">
+        <NavLink className="action-tile action-tile-muted" to="/ayuda">
           <span className="action-tile-icon">
             <CircleHelp size={21} aria-hidden="true" />
           </span>

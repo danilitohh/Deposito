@@ -1,7 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { BriefcaseBusiness, Edit3, Plus, Search, Trash2, Truck, UserRound, UsersRound } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
-import { BriefcaseBusiness, Plus, Search, Truck, UserRound, UsersRound } from 'lucide-react';
 import { EmptyState } from '../components/Layout';
+import Modal, { FormError, PageState, Toast } from '../components/Modal';
+import {
+  createCustomer,
+  createSupplier,
+  createWorker,
+  deactivateCustomer,
+  deactivateSupplier,
+  deactivateWorker,
+  listCustomers,
+  listSuppliers,
+  listWorkers,
+  updateCustomer,
+  updateSupplier,
+  updateWorker,
+} from '../lib/api';
 
 const tabs = [
   { id: 'customers', label: 'Clientes', singular: 'cliente', icon: UsersRound },
@@ -9,11 +24,78 @@ const tabs = [
   { id: 'workers', label: 'Trabajadores', singular: 'trabajador', icon: BriefcaseBusiness },
 ];
 
+const emptyForm = { name: '', phone: '' };
+
 export default function ContactsPage() {
   const { canWork } = useOutletContext();
   const [activeTab, setActiveTab] = useState('customers');
+  const [search, setSearch] = useState('');
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [toast, setToast] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(emptyForm);
   const active = tabs.find((tab) => tab.id === activeTab);
   const ActiveIcon = active.icon;
+
+  const loaders = { customers: listCustomers, suppliers: listSuppliers, workers: listWorkers };
+  const creators = { customers: createCustomer, suppliers: createSupplier, workers: createWorker };
+  const updaters = { customers: updateCustomer, suppliers: updateSupplier, workers: updateWorker };
+  const deactivators = { customers: deactivateCustomer, suppliers: deactivateSupplier, workers: deactivateWorker };
+
+  const loadRecords = useCallback(() => {
+    let mounted = true;
+    setLoading(true);
+    setError('');
+    loaders[activeTab]({ search, page: 1, limit: 100 })
+      .then((result) => { if (mounted) setRecords(result.data || []); })
+      .catch((loadError) => { if (mounted) setError(loadError.message); })
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [activeTab, search]);
+
+  useEffect(() => loadRecords(), [loadRecords]);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(emptyForm);
+    setFormError('');
+    setModalOpen(true);
+  }
+
+  function openEdit(record) {
+    setEditing(record);
+    setForm({ name: record.name || '', phone: record.phone || '' });
+    setFormError('');
+    setModalOpen(true);
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!form.name.trim()) { setFormError('Escribe el nombre para continuar.'); return; }
+    setFormError('');
+    try {
+      if (editing) await updaters[activeTab](editing.id, form);
+      else await creators[activeTab](form);
+      setModalOpen(false);
+      setToast(editing ? 'Contacto actualizado.' : 'Contacto agregado.');
+      loadRecords();
+      window.setTimeout(() => setToast(''), 2600);
+    } catch (saveError) { setFormError(saveError.message); }
+  }
+
+  async function deactivate(record) {
+    if (!window.confirm(`¿Deseas ocultar a ${record.name} de la lista?`)) return;
+    try {
+      await deactivators[activeTab](record.id);
+      setToast('Registro archivado.');
+      loadRecords();
+      window.setTimeout(() => setToast(''), 2600);
+    } catch (actionError) { setError(actionError.message); }
+  }
 
   return (
     <div className="page-stack">
@@ -23,9 +105,8 @@ export default function ContactsPage() {
           <h2>Contactos</h2>
           <p>Clientes, proveedores y trabajadores en un solo lugar.</p>
         </div>
-        <button className="button button-primary" type="button" disabled={!canWork}>
-          <Plus size={18} aria-hidden="true" />
-          Agregar contacto
+        <button className="button button-primary" type="button" disabled={!canWork} onClick={openCreate}>
+          <Plus size={18} aria-hidden="true" /> Agregar contacto
         </button>
       </section>
 
@@ -33,14 +114,8 @@ export default function ContactsPage() {
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
-            <button
-              className={'tab-button' + (activeTab === tab.id ? ' is-active' : '')}
-              type="button"
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              <Icon size={18} aria-hidden="true" />
-              {tab.label}
+            <button className={'tab-button' + (activeTab === tab.id ? ' is-active' : '')} type="button" key={tab.id} onClick={() => setActiveTab(tab.id)}>
+              <Icon size={18} aria-hidden="true" /> {tab.label}
             </button>
           );
         })}
@@ -50,25 +125,45 @@ export default function ContactsPage() {
         <label className="search-field">
           <Search size={18} aria-hidden="true" />
           <span className="sr-only">Buscar contactos</span>
-          <input
-            type="search"
-            placeholder={'Buscar ' + active.label.toLowerCase()}
-          />
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={'Buscar ' + active.label.toLowerCase()} />
         </label>
       </section>
 
       <section className="panel content-panel">
-        <EmptyState
-          icon={activeTab === 'customers' ? UserRound : ActiveIcon}
-          title={'Todavía no hay ' + active.label.toLowerCase()}
-          description={
-            'Agrega el primer registro para comenzar a organizar tus ' +
-            active.label.toLowerCase() +
-            '.'
-          }
-          actionLabel={canWork ? 'Agregar ' + active.singular : undefined}
-        />
+        <PageState loading={loading} error={error} onRetry={loadRecords} />
+        {!loading && !error && records.length === 0 && (
+          <EmptyState
+            icon={activeTab === 'customers' ? UserRound : ActiveIcon}
+            title={'Todavía no hay ' + active.label.toLowerCase()}
+            description={'Agrega el primer ' + active.singular + ' para comenzar a organizar la información.'}
+            actionLabel={canWork ? 'Agregar ' + active.singular : undefined}
+            onAction={openCreate}
+          />
+        )}
+        {!loading && !error && records.length > 0 && (
+          <div className="data-list" aria-label={active.label}>
+            {records.map((record) => (
+              <article className="data-row" key={record.id}>
+                <div className="data-row-main"><strong>{record.name}</strong><span>{record.phone || 'Sin teléfono registrado'}</span></div>
+                <div className="data-row-actions">
+                  <button className="icon-button" type="button" aria-label={`Editar ${record.name}`} disabled={!canWork} onClick={() => openEdit(record)}><Edit3 size={17} aria-hidden="true" /></button>
+                  <button className="icon-button danger-button" type="button" aria-label={`Archivar ${record.name}`} disabled={!canWork} onClick={() => deactivate(record)}><Trash2 size={17} aria-hidden="true" /></button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
+
+      <Toast message={toast} />
+      <Modal open={modalOpen} title={(editing ? 'Editar ' : 'Agregar ') + active.singular} description="Puedes actualizar estos datos cuando lo necesites." onClose={() => setModalOpen(false)}>
+        <form className="modal-form" onSubmit={save}>
+          <label className="field"><span>Nombre completo o razón social</span><input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+          <label className="field"><span>Teléfono (opcional)</span><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Ej. 300 000 0000" /></label>
+          <FormError message={formError} />
+          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setModalOpen(false)}>Cancelar</button><button className="button button-primary" type="submit">{editing ? 'Guardar cambios' : 'Agregar contacto'}</button></div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -1,9 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.requests import Request
 
 from .api.routes import router
 from .core.access import AccessTokenMiddleware
 from .core.config import get_settings
+from .core.errors import ApiError
 
 settings = get_settings()
 
@@ -22,3 +25,17 @@ app.add_middleware(
 )
 app.add_middleware(AccessTokenMiddleware, settings=settings)
 app.include_router(router)
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, error: ApiError):
+    return JSONResponse(
+        status_code=error.status_code,
+        content={
+            "error": {
+                "code": error.code,
+                "message": error.message,
+                "details": error.details,
+            }
+        },
+    )

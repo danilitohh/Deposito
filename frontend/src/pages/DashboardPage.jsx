@@ -11,7 +11,7 @@ import {
   UserRoundPlus,
 } from 'lucide-react';
 import { ActionTile, EmptyState, MetricCard } from '../components/Layout';
-import { getDashboardSummary } from '../lib/api';
+import { getDashboardActivity, getDashboardSummary } from '../lib/api';
 
 const emptySummary = {
   salesToday: 0,
@@ -31,17 +31,23 @@ function formatCop(value) {
 export default function DashboardPage() {
   const { canWork, online, serverAvailable } = useOutletContext();
   const [summary, setSummary] = useState(emptySummary);
+  const [activity, setActivity] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    getDashboardSummary()
-      .then((data) => {
-        if (mounted) setSummary({ ...emptySummary, ...data });
+    Promise.all([getDashboardSummary(), getDashboardActivity()])
+      .then(([data, activityResult]) => {
+        if (!mounted) return;
+        setSummary({ ...emptySummary, ...data });
+        setActivity(activityResult.data || []);
       })
       .catch(() => {
-        if (mounted) setSummary(emptySummary);
+        if (mounted) {
+          setSummary(emptySummary);
+          setActivity([]);
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -151,11 +157,23 @@ export default function DashboardPage() {
               Ver ventas <ArrowUpRight size={16} aria-hidden="true" />
             </NavLink>
           </div>
-          <EmptyState
-            icon={ClipboardList}
-            title="Todavía no hay movimientos"
-            description="Cuando registres una venta, compra o gasto, aparecerá aquí."
-          />
+          {activity.length === 0 ? (
+            <EmptyState
+              icon={ClipboardList}
+              title="Todavía no hay movimientos"
+              description="Cuando registres una venta, compra o gasto, aparecerá aquí."
+            />
+          ) : (
+            <div className="activity-list">
+              {activity.map((sale) => (
+                <div className="activity-row" key={sale.id}>
+                  <span className="activity-dot" aria-hidden="true" />
+                  <div><strong>Venta #{sale.receipt_number}</strong><span>{sale.customers?.name || 'Cliente'} · {sale.operation_date}</span></div>
+                  <strong>{formatCop(sale.total)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
         </article>
 
         <article className="panel panel-tip">
