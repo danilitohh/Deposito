@@ -23,9 +23,46 @@
       }
     },
     {
-      "source": "/(.*)",
+      "source": "/assets/(.*)",
       "destination": {
         "service": "frontend"
+      }
+    },
+    {
+      "source": "/branding/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
+      "source": "/registerSW.js",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
+      "source": "/sw.js",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
+      "source": "/workbox-(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend",
+        "path": "/index.html"
       }
     }
   ]
