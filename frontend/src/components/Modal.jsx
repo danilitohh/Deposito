@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children }) {
   const onCloseRef = useRef(onClose);
+  const lastFocusedControlRef = useRef(null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -18,13 +19,28 @@ export default function Modal({ open, title, description, onClose, children }) {
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      lastFocusedControlRef.current = null;
+      return;
+    }
+
+    const control = lastFocusedControlRef.current;
+    if (control?.isConnected && document.activeElement !== control) control.focus();
+  });
+
+  function rememberFormControl(event) {
+    const element = event.target;
+    if (element.matches?.('input, select, textarea')) lastFocusedControlRef.current = element;
+  }
+
   if (!open) return null;
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onFocusCapture={rememberFormControl}>
         <div className="modal-heading">
           <div>
             <h2 id="modal-title">{title}</h2>
