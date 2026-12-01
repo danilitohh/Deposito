@@ -197,33 +197,11 @@ img {
 }
 
 .sidebar-footer {
-  display: grid;
-  gap: 20px;
+  display: flex;
+  align-items: flex-end;
   margin-top: auto;
   padding: 18px 10px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.sidebar-help {
-  display: flex;
-  gap: 10px;
-  color: #aaa6a2;
-}
-
-.sidebar-help strong,
-.sidebar-help span {
-  display: block;
-}
-
-.sidebar-help strong {
-  color: #f1eeea;
-  font-size: 0.78rem;
-}
-
-.sidebar-help span {
-  margin-top: 4px;
-  font-size: 0.7rem;
-  line-height: 1.45;
 }
 
 .sidebar-version {

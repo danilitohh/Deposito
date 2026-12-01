@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Boxes,
-  CircleHelp,
   LayoutDashboard,
   MoreHorizontal,
   PackagePlus,
@@ -115,13 +114,6 @@ function Sidebar() {
       </nav>
 
       <div className="sidebar-footer">
-        <div className="sidebar-help">
-          <CircleHelp size={18} aria-hidden="true" />
-          <div>
-            <strong>¿Necesitas ayuda?</strong>
-            <span>Consulta las opciones del sistema.</span>
-          </div>
-        </div>
         <span className="sidebar-version">Depósito Lay · COP</span>
       </div>
     </aside>
