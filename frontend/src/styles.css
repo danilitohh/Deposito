@@ -297,6 +297,12 @@ img {
     border-color 180ms ease;
 }
 
+.button-small {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+}
+
 .button:hover:not(:disabled) {
   transform: translateY(-2px);
 }
@@ -1079,6 +1085,10 @@ img {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.receipt-list-button {
+  white-space: nowrap;
 }
 
 .sale-total {
