@@ -92,6 +92,7 @@ export const createProduct = (body) => send('/api/v1/products', 'POST', body);
 export const updateProduct = (id, body) => send(`/api/v1/products/${id}`, 'PATCH', body);
 export const deactivateProduct = (id) => apiFetch(`/api/v1/products/${id}`, { method: 'DELETE' });
 export const adjustInventory = (body) => send('/api/v1/inventory/adjustments', 'POST', body);
+export const recordInventoryMovement = (body) => send('/api/v1/inventory/movements', 'POST', body);
 export const listInventoryMovements = (params) => list('/api/v1/inventory/movements', params);
 
 export const listSales = (params) => list('/api/v1/sales', params);

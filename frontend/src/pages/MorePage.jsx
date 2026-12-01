@@ -57,7 +57,7 @@ export default function MorePage() {
           title="Configuración"
           description="Ajusta moneda, unidades y preferencias"
         />
-        <NavLink className="action-tile action-tile-muted" to="/ayuda">
+        <NavLink className="action-tile action-tile-muted" to="/ayuda" aria-label="Ayuda: conoce cómo usar el sistema">
           <span className="action-tile-icon">
             <CircleHelp size={21} aria-hidden="true" />
           </span>

@@ -70,6 +70,14 @@ class InventoryAdjustmentInput(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class InventoryMovementInput(BaseModel):
+    product_id: UUID
+    operation_date: date | None = None
+    movement_type: Literal["ADJUSTMENT", "DAMAGE", "OWN_USE", "RETURN", "OTHER"] = "ADJUSTMENT"
+    quantity_delta: Decimal
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class PaymentInput(BaseModel):
     contact_id: UUID
     operation_date: date | None = None
@@ -492,6 +500,23 @@ def adjust_inventory(payload: InventoryAdjustmentInput):
             "adjust_inventory",
             {
                 "p_product_id": str(payload.product_id),
+                "p_quantity_delta": str(payload.quantity_delta),
+                "p_reason": payload.reason.strip(),
+            },
+        ).execute()
+    )
+    return result.data
+
+
+@router.post("/inventory/movements", status_code=201)
+def create_inventory_movement(payload: InventoryMovementInput):
+    result = execute(
+        lambda client: client.rpc(
+            "record_inventory_movement",
+            {
+                "p_product_id": str(payload.product_id),
+                "p_operation_date": payload.operation_date.isoformat() if payload.operation_date else None,
+                "p_movement_type": payload.movement_type,
                 "p_quantity_delta": str(payload.quantity_delta),
                 "p_reason": payload.reason.strip(),
             },

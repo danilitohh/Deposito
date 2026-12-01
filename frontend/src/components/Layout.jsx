@@ -266,7 +266,7 @@ export function EmptyState({ icon: Icon, title, description, actionLabel, onActi
 
 export function ActionTile({ to, icon: Icon, title, description }) {
   return (
-    <NavLink className="action-tile" to={to}>
+    <NavLink className="action-tile" to={to} aria-label={`${title}: ${description}`}>
       <span className="action-tile-icon">
         <Icon size={21} aria-hidden="true" />
       </span>

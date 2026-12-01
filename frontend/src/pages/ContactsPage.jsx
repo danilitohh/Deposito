@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BriefcaseBusiness, Edit3, Plus, Search, Trash2, Truck, UserRound, UsersRound } from 'lucide-react';
+import { BriefcaseBusiness, Edit3, Plus, RefreshCw, Search, Trash2, Truck, UserRound, UsersRound } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { EmptyState } from '../components/Layout';
 import Modal, { FormError, PageState, Toast } from '../components/Modal';
@@ -38,6 +38,7 @@ export default function ContactsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
   const active = tabs.find((tab) => tab.id === activeTab);
   const ActiveIcon = active.icon;
 
@@ -66,6 +67,11 @@ export default function ContactsPage() {
     setModalOpen(true);
   }
 
+  function changeTab(tabId) {
+    setActiveTab(tabId);
+    setSearch('');
+  }
+
   function openEdit(record) {
     setEditing(record);
     setForm({ name: record.name || '', phone: record.phone || '' });
@@ -77,6 +83,7 @@ export default function ContactsPage() {
     event.preventDefault();
     if (!form.name.trim()) { setFormError('Escribe el nombre para continuar.'); return; }
     setFormError('');
+    setSaving(true);
     try {
       if (editing) await updaters[activeTab](editing.id, form);
       else await creators[activeTab](form);
@@ -85,6 +92,7 @@ export default function ContactsPage() {
       loadRecords();
       window.setTimeout(() => setToast(''), 2600);
     } catch (saveError) { setFormError(saveError.message); }
+    finally { setSaving(false); }
   }
 
   async function deactivate(record) {
@@ -114,7 +122,7 @@ export default function ContactsPage() {
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
-            <button className={'tab-button' + (activeTab === tab.id ? ' is-active' : '')} type="button" key={tab.id} onClick={() => setActiveTab(tab.id)}>
+            <button className={'tab-button' + (activeTab === tab.id ? ' is-active' : '')} type="button" key={tab.id} aria-pressed={activeTab === tab.id} onClick={() => changeTab(tab.id)}>
               <Icon size={18} aria-hidden="true" /> {tab.label}
             </button>
           );
@@ -127,6 +135,9 @@ export default function ContactsPage() {
           <span className="sr-only">Buscar contactos</span>
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={'Buscar ' + active.label.toLowerCase()} />
         </label>
+        <button className="button button-ghost" type="button" onClick={loadRecords} aria-label="Actualizar contactos">
+          <RefreshCw size={17} aria-hidden="true" /> Actualizar
+        </button>
       </section>
 
       <section className="panel content-panel">
@@ -134,10 +145,10 @@ export default function ContactsPage() {
         {!loading && !error && records.length === 0 && (
           <EmptyState
             icon={activeTab === 'customers' ? UserRound : ActiveIcon}
-            title={'Todavía no hay ' + active.label.toLowerCase()}
-            description={'Agrega el primer ' + active.singular + ' para comenzar a organizar la información.'}
-            actionLabel={canWork ? 'Agregar ' + active.singular : undefined}
-            onAction={openCreate}
+            title={search ? 'No encontramos resultados' : 'Todavía no hay ' + active.label.toLowerCase()}
+            description={search ? 'Prueba con otro nombre o limpia la búsqueda.' : 'Agrega el primer ' + active.singular + ' para comenzar a organizar la información.'}
+            actionLabel={!search && canWork ? 'Agregar ' + active.singular : undefined}
+            onAction={!search ? openCreate : undefined}
           />
         )}
         {!loading && !error && records.length > 0 && (
@@ -159,9 +170,9 @@ export default function ContactsPage() {
       <Modal open={modalOpen} title={(editing ? 'Editar ' : 'Agregar ') + active.singular} description="Puedes actualizar estos datos cuando lo necesites." onClose={() => setModalOpen(false)}>
         <form className="modal-form" onSubmit={save}>
           <label className="field"><span>Nombre completo o razón social</span><input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label className="field"><span>Teléfono (opcional)</span><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Ej. 300 000 0000" /></label>
+          <label className="field"><span>Teléfono (opcional)</span><input type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Ej. 300 000 0000" /></label>
           <FormError message={formError} />
-          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setModalOpen(false)}>Cancelar</button><button className="button button-primary" type="submit">{editing ? 'Guardar cambios' : 'Agregar contacto'}</button></div>
+          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setModalOpen(false)}>Cancelar</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Agregar contacto'}</button></div>
         </form>
       </Modal>
     </div>

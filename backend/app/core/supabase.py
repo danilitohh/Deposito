@@ -37,6 +37,7 @@ def translate_database_error(error: Exception) -> ApiError:
         "INVALID_SALE_ITEM": "INVALID_SALE_ITEM",
         "INVALID_PURCHASE_ITEM": "INVALID_PURCHASE_ITEM",
         "INVALID_ADJUSTMENT": "INVALID_ADJUSTMENT",
+        "INVALID_MOVEMENT_TYPE": "INVALID_MOVEMENT_TYPE",
     }
 
     friendly_messages = {
@@ -54,6 +55,7 @@ def translate_database_error(error: Exception) -> ApiError:
         "INVALID_SALE_ITEM": "Revisa los productos, cantidades y precios de la venta.",
         "INVALID_PURCHASE_ITEM": "Revisa los productos, cantidades y costos de la compra.",
         "INVALID_ADJUSTMENT": "La cantidad del ajuste debe ser diferente de cero.",
+        "INVALID_MOVEMENT_TYPE": "El tipo de movimiento no es válido.",
     }
 
     for candidate in known_codes:

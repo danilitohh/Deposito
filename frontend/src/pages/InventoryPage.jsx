@@ -1,22 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Boxes, Edit3, Minus, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  Boxes,
+  CalendarDays,
+  Edit3,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { EmptyState } from '../components/Layout';
 import Modal, { FormError, PageState, Toast } from '../components/Modal';
 import {
-  adjustInventory,
   createProduct,
   deactivateProduct,
+  listInventoryMovements,
   listProducts,
   listUnits,
+  recordInventoryMovement,
   updateProduct,
 } from '../lib/api';
 
+const today = new Date().toISOString().slice(0, 10);
 const emptyForm = { name: '', unit_id: '', cost: '', sale_price: '', minimum_stock: '0' };
-const emptyAdjustment = { product_id: '', quantity_delta: '', reason: '' };
+const emptyMovement = {
+  product_id: '',
+  operation_date: today,
+  movement_type: 'ADJUSTMENT',
+  quantity_delta: '',
+  reason: '',
+};
+
+const movementTypes = [
+  { value: 'ADJUSTMENT', label: 'Ajuste por conteo' },
+  { value: 'DAMAGE', label: 'Daño o pérdida' },
+  { value: 'OWN_USE', label: 'Uso propio' },
+  { value: 'RETURN', label: 'Devolución' },
+  { value: 'OTHER', label: 'Otro' },
+];
 
 function cop(value) {
-  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(value || 0));
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0));
 }
 
 function quantity(value, unit) {
@@ -24,37 +52,61 @@ function quantity(value, unit) {
   return new Intl.NumberFormat('es-CO', { maximumFractionDigits: decimals }).format(Number(value || 0));
 }
 
+function movementLabel(value) {
+  return movementTypes.find((type) => type.value === value)?.label || value;
+}
+
 export default function InventoryPage() {
   const { canWork } = useOutletContext();
+  const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [units, setUnits] = useState([]);
+  const [movements, setMovements] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [formError, setFormError] = useState('');
   const [productModal, setProductModal] = useState(false);
-  const [adjustmentModal, setAdjustmentModal] = useState(false);
+  const [movementModal, setMovementModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
-  const [adjustment, setAdjustment] = useState(emptyAdjustment);
+  const [movement, setMovement] = useState(emptyMovement);
 
-  const loadProducts = useCallback(() => {
+  const loadData = useCallback(() => {
     let mounted = true;
     setLoading(true);
     setError('');
-    Promise.all([listProducts({ search, page: 1, limit: 100 }), listUnits()])
-      .then(([productResult, unitResult]) => {
+
+    Promise.all([
+      listProducts({ search, page: 1, limit: 100 }),
+      listUnits(),
+      listInventoryMovements({ page: 1, limit: 100 }),
+    ])
+      .then(([productResult, unitResult, movementResult]) => {
         if (!mounted) return;
         setProducts(productResult.data || []);
         setUnits(unitResult.data || []);
+        setMovements(movementResult.data || []);
       })
-      .catch((loadError) => { if (mounted) setError(loadError.message); })
-      .finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
+      .catch((loadError) => {
+        if (mounted) setError(loadError.message);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, [search]);
 
-  useEffect(() => loadProducts(), [loadProducts]);
+  useEffect(() => loadData(), [loadData]);
+
+  function showToast(message) {
+    setToast(message);
+    window.setTimeout(() => setToast(''), 2600);
+  }
 
   function openProduct(product = null) {
     setEditing(product);
@@ -69,65 +121,123 @@ export default function InventoryPage() {
     setProductModal(true);
   }
 
-  function openAdjustment(product) {
-    setAdjustment({ ...emptyAdjustment, product_id: product.id });
+  function openMovement(product = null) {
+    setMovement({
+      ...emptyMovement,
+      product_id: product?.id || '',
+    });
     setFormError('');
-    setAdjustmentModal(true);
+    setMovementModal(true);
   }
 
   async function saveProduct(event) {
     event.preventDefault();
-    if (!form.name.trim() || !form.unit_id) { setFormError('Completa el nombre y la unidad.'); return; }
+    if (!form.name.trim() || !form.unit_id) {
+      setFormError('Completa el nombre y la unidad.');
+      return;
+    }
     setFormError('');
     try {
       if (editing) await updateProduct(editing.id, form);
       else await createProduct(form);
       setProductModal(false);
-      setToast(editing ? 'Producto actualizado.' : 'Producto agregado.');
-      loadProducts();
-      window.setTimeout(() => setToast(''), 2600);
-    } catch (saveError) { setFormError(saveError.message); }
+      showToast(editing ? 'Producto actualizado.' : 'Producto agregado.');
+      loadData();
+    } catch (saveError) {
+      setFormError(saveError.message);
+    }
   }
 
-  async function saveAdjustment(event) {
+  async function saveMovement(event) {
     event.preventDefault();
-    if (!Number(adjustment.quantity_delta) || !adjustment.reason.trim()) { setFormError('Escribe una cantidad diferente de cero y el motivo.'); return; }
+    if (!movement.product_id || !movement.operation_date) {
+      setFormError('Selecciona el producto y la fecha del movimiento.');
+      return;
+    }
+    if (!Number(movement.quantity_delta)) {
+      setFormError('Escribe una cantidad diferente de cero. Usa negativo para retirar existencias.');
+      return;
+    }
+    if (!movement.reason.trim()) {
+      setFormError('Escribe el motivo del movimiento.');
+      return;
+    }
+
     setFormError('');
     try {
-      await adjustInventory(adjustment);
-      setAdjustmentModal(false);
-      setToast('Existencias actualizadas.');
-      loadProducts();
-      window.setTimeout(() => setToast(''), 2600);
-    } catch (saveError) { setFormError(saveError.message); }
+      await recordInventoryMovement(movement);
+      setMovementModal(false);
+      showToast('Movimiento registrado y existencias actualizadas.');
+      loadData();
+    } catch (saveError) {
+      setFormError(saveError.message);
+    }
   }
 
   async function deactivate(product) {
     if (!window.confirm(`¿Deseas archivar ${product.name}?`)) return;
     try {
       await deactivateProduct(product.id);
-      setToast('Producto archivado.');
-      loadProducts();
-      window.setTimeout(() => setToast(''), 2600);
-    } catch (actionError) { setError(actionError.message); }
+      showToast('Producto archivado.');
+      loadData();
+    } catch (actionError) {
+      setError(actionError.message);
+    }
   }
 
   return (
     <div className="page-stack">
       <section className="page-heading">
-        <div><span className="eyebrow">Productos y existencias</span><h2>Inventario</h2><p>Controla productos, unidades, costos, precios y mínimos de existencias.</p></div>
-        <button className="button button-primary" type="button" disabled={!canWork || units.length === 0} onClick={() => openProduct()}><Plus size={18} aria-hidden="true" /> Agregar producto</button>
+        <div>
+          <span className="eyebrow">Productos y existencias</span>
+          <h2>Inventario</h2>
+          <p>Controla productos, unidades, costos, precios y cada movimiento de existencias.</p>
+        </div>
+        <div className="heading-actions">
+          <button className="button button-ghost" type="button" disabled={!canWork || products.length === 0} onClick={() => openMovement()}>
+            <SlidersHorizontal size={18} aria-hidden="true" /> Registrar movimiento
+          </button>
+          <button className="button button-primary" type="button" disabled={!canWork || units.length === 0} onClick={() => openProduct()}>
+            <Plus size={18} aria-hidden="true" /> Agregar producto
+          </button>
+        </div>
       </section>
 
       <section className="toolbar panel">
-        <label className="search-field"><Search size={18} aria-hidden="true" /><span className="sr-only">Buscar productos</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" /></label>
-        <span className="toolbar-hint"><SlidersHorizontal size={16} aria-hidden="true" /> {products.length} visibles</span>
+        <div className="tab-list" aria-label="Sección de inventario">
+          <button className={'tab-button' + (activeTab === 'products' ? ' is-active' : '')} type="button" onClick={() => setActiveTab('products')}>
+            <Boxes size={18} aria-hidden="true" /> Productos ({products.length})
+          </button>
+          <button className={'tab-button' + (activeTab === 'movements' ? ' is-active' : '')} type="button" onClick={() => setActiveTab('movements')}>
+            <SlidersHorizontal size={18} aria-hidden="true" /> Movimientos ({movements.length})
+          </button>
+        </div>
+        {activeTab === 'products' && (
+          <>
+            <label className="search-field">
+              <Search size={18} aria-hidden="true" />
+              <span className="sr-only">Buscar productos</span>
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" />
+            </label>
+            <span className="toolbar-hint">{products.length} visibles</span>
+          </>
+        )}
       </section>
 
       <section className="panel content-panel">
-        <PageState loading={loading} error={error} onRetry={loadProducts} />
-        {!loading && !error && products.length === 0 && <EmptyState icon={Boxes} title="Tu inventario está vacío" description="Agrega los productos que vendes para comenzar a controlar existencias." actionLabel={canWork && units.length ? 'Agregar producto' : undefined} onAction={() => openProduct()} />}
-        {!loading && !error && products.length > 0 && (
+        <PageState loading={loading} error={error} onRetry={loadData} />
+
+        {!loading && !error && activeTab === 'products' && products.length === 0 && (
+          <EmptyState
+            icon={Boxes}
+            title={search ? 'No encontramos productos' : 'Tu inventario está vacío'}
+            description={search ? 'Prueba con otro nombre o limpia la búsqueda.' : 'Agrega los productos que vendes para comenzar a controlar existencias.'}
+            actionLabel={!search && canWork && units.length ? 'Agregar producto' : undefined}
+            onAction={() => openProduct()}
+          />
+        )}
+
+        {!loading && !error && activeTab === 'products' && products.length > 0 && (
           <div className="data-list" aria-label="Productos">
             {products.map((product) => {
               const unit = product.units;
@@ -137,7 +247,7 @@ export default function InventoryPage() {
                   <div className="data-row-main"><strong>{product.name}</strong><span>{unit?.name || 'Sin unidad'} · Precio {cop(product.sale_price)}</span></div>
                   <div className="stock-cell"><strong className={low ? 'stock-low' : ''}>{quantity(product.current_stock, unit)} {unit?.symbol || ''}</strong><span>{low ? 'Stock bajo' : 'En existencia'}</span></div>
                   <div className="data-row-actions">
-                    <button className="icon-button" type="button" aria-label={`Ajustar ${product.name}`} disabled={!canWork} onClick={() => openAdjustment(product)}><SlidersHorizontal size={17} aria-hidden="true" /></button>
+                    <button className="icon-button" type="button" aria-label={`Registrar movimiento para ${product.name}`} disabled={!canWork} onClick={() => openMovement(product)}><SlidersHorizontal size={17} aria-hidden="true" /></button>
                     <button className="icon-button" type="button" aria-label={`Editar ${product.name}`} disabled={!canWork} onClick={() => openProduct(product)}><Edit3 size={17} aria-hidden="true" /></button>
                     <button className="icon-button danger-button" type="button" aria-label={`Archivar ${product.name}`} disabled={!canWork} onClick={() => deactivate(product)}><Trash2 size={17} aria-hidden="true" /></button>
                   </div>
@@ -146,9 +256,36 @@ export default function InventoryPage() {
             })}
           </div>
         )}
+
+        {!loading && !error && activeTab === 'movements' && movements.length === 0 && (
+          <EmptyState
+            icon={SlidersHorizontal}
+            title="Todavía no hay movimientos"
+            description={products.length ? 'Registra ajustes, daños, devoluciones o consumos para mantener el historial.' : 'Primero agrega un producto y luego registra su primer movimiento.'}
+            actionLabel={canWork && products.length ? 'Registrar movimiento' : undefined}
+            onAction={() => openMovement()}
+          />
+        )}
+
+        {!loading && !error && activeTab === 'movements' && movements.length > 0 && (
+          <div className="data-list" aria-label="Movimientos de inventario">
+            {movements.map((item) => {
+              const delta = Number(item.quantity_delta);
+              const product = item.products;
+              const unit = products.find((candidate) => candidate.id === item.product_id)?.units;
+              return (
+                <article className="data-row" key={item.id}>
+                  <div className="data-row-main"><strong>{product?.name || 'Producto'}</strong><span>{item.operation_date} · {movementLabel(item.movement_type)}</span><span>{item.reason || 'Sin motivo registrado'}</span></div>
+                  <div className="stock-cell"><strong className={delta < 0 ? 'stock-low' : ''}>{delta > 0 ? '+' : ''}{quantity(delta, unit)} {unit?.symbol || ''}</strong><span>{delta > 0 ? 'Entrada' : 'Salida'}</span></div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <Toast message={toast} />
+
       <Modal open={productModal} title={editing ? 'Editar producto' : 'Agregar producto'} description="Los precios se guardan en pesos colombianos." onClose={() => setProductModal(false)}>
         <form className="modal-form" onSubmit={saveProduct}>
           <label className="field"><span>Nombre del producto</span><input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. Cemento gris" /></label>
@@ -163,12 +300,17 @@ export default function InventoryPage() {
         </form>
       </Modal>
 
-      <Modal open={adjustmentModal} title="Ajustar existencias" description="Usa una cantidad positiva para sumar o negativa para restar." onClose={() => setAdjustmentModal(false)}>
-        <form className="modal-form" onSubmit={saveAdjustment}>
-          <label className="field"><span>Cantidad a ajustar</span><input autoFocus type="number" step="0.001" value={adjustment.quantity_delta} onChange={(event) => setAdjustment({ ...adjustment, quantity_delta: event.target.value })} placeholder="Ej. 5 o -2" /></label>
-          <label className="field"><span>Motivo</span><textarea value={adjustment.reason} onChange={(event) => setAdjustment({ ...adjustment, reason: event.target.value })} placeholder="Ej. Conteo físico del inventario" /></label>
+      <Modal open={movementModal} title="Registrar movimiento" description="Puedes usar una fecha anterior. Una cantidad positiva suma existencias y una negativa las descuenta." onClose={() => setMovementModal(false)}>
+        <form className="modal-form" onSubmit={saveMovement}>
+          <label className="field"><span>Producto</span><select autoFocus value={movement.product_id} onChange={(event) => setMovement({ ...movement, product_id: event.target.value })}><option value="">Selecciona un producto</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+          <div className="form-grid">
+            <label className="field"><span>Fecha del movimiento</span><span className="input-with-icon"><CalendarDays size={17} aria-hidden="true" /><input type="date" value={movement.operation_date} onChange={(event) => setMovement({ ...movement, operation_date: event.target.value })} /></span></label>
+            <label className="field"><span>Tipo de movimiento</span><select value={movement.movement_type} onChange={(event) => setMovement({ ...movement, movement_type: event.target.value })}>{movementTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
+          </div>
+          <label className="field"><span>Cantidad</span><input type="number" step="0.001" value={movement.quantity_delta} onChange={(event) => setMovement({ ...movement, quantity_delta: event.target.value })} placeholder="Ej. 5 o -2" /></label>
+          <label className="field"><span>Motivo</span><textarea value={movement.reason} onChange={(event) => setMovement({ ...movement, reason: event.target.value })} placeholder="Ej. Conteo físico del inventario" /></label>
           <FormError message={formError} />
-          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setAdjustmentModal(false)}>Cancelar</button><button className="button button-primary" type="submit"><SlidersHorizontal size={17} aria-hidden="true" /> Guardar ajuste</button></div>
+          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setMovementModal(false)}>Cancelar</button><button className="button button-primary" type="submit"><SlidersHorizontal size={17} aria-hidden="true" /> Guardar movimiento</button></div>
         </form>
       </Modal>
     </div>
