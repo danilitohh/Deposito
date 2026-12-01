@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarDays, Plus, Save, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Plus, Save, ShoppingCart, Trash2, UserPlus } from 'lucide-react';
 import { NavLink, useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { FormError, PageState, Toast } from '../components/Modal';
-import { createSale, getSale, listCustomers, listProducts, updateSale } from '../lib/api';
+import Modal, { FormError, PageState, Toast } from '../components/Modal';
+import ReceiptModal from '../components/ReceiptModal';
+import { createCustomer, createSale, getSale, listCustomers, listProducts, updateSale } from '../lib/api';
+import { downloadReceiptPdf, openReceiptForPrinting } from '../lib/receipt';
 
 const today = new Date().toISOString().slice(0, 10);
 const emptyItem = { id: '', product_id: '', quantity: '1', unit_price: '' };
+const emptyCustomer = { name: '', phone: '' };
 
 function cop(value) {
   return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -25,6 +28,14 @@ export default function NewSalePage() {
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [toast, setToast] = useState('');
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  const [customerForm, setCustomerForm] = useState(emptyCustomer);
+  const [customerError, setCustomerError] = useState('');
+  const [customerSaving, setCustomerSaving] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptAction, setReceiptAction] = useState('');
+  const [receiptError, setReceiptError] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -64,6 +75,79 @@ export default function NewSalePage() {
     }));
   }
 
+  function openCustomerModal() {
+    setCustomerForm(emptyCustomer);
+    setCustomerError('');
+    setCustomerModalOpen(true);
+  }
+
+  async function saveCustomer(event) {
+    event.preventDefault();
+    if (!customerForm.name.trim()) {
+      setCustomerError('Escribe el nombre del cliente para continuar.');
+      return;
+    }
+
+    setCustomerSaving(true);
+    setCustomerError('');
+    try {
+      const createdCustomer = await createCustomer({
+        name: customerForm.name.trim(),
+        phone: customerForm.phone.trim(),
+      });
+      setCustomers((current) => [createdCustomer, ...current]);
+      setSale((current) => ({ ...current, customer_id: createdCustomer.id }));
+      setCustomerModalOpen(false);
+    } catch (saveError) {
+      setCustomerError(saveError.message);
+    } finally {
+      setCustomerSaving(false);
+    }
+  }
+
+  function fallbackReceipt(savedSale) {
+    const selectedCustomer = customers.find((customer) => customer.id === sale.customer_id);
+    return {
+      ...savedSale,
+      id: savedSale?.id || saleId,
+      receipt_number: savedSale?.receipt_number || '—',
+      operation_date: sale.operation_date,
+      payment_status: sale.payment_status,
+      total: Number(savedSale?.total ?? total),
+      customers: selectedCustomer || { name: '—', phone: '' },
+      sale_items: items.map((item) => {
+        const product = products.find((entry) => entry.id === item.product_id);
+        const quantity = Number(item.quantity || 0);
+        const unitPrice = Number(item.unit_price || 0);
+        return {
+          quantity,
+          unit_price: unitPrice,
+          line_total: quantity * unitPrice,
+          products: product || { name: 'Producto' },
+        };
+      }),
+    };
+  }
+
+  async function runReceiptAction(action) {
+    if (!receipt) return;
+    setReceiptAction(action);
+    setReceiptError('');
+    try {
+      if (action === 'download') await downloadReceiptPdf(receipt);
+      else await openReceiptForPrinting(receipt);
+    } catch (actionError) {
+      setReceiptError(actionError.message);
+    } finally {
+      setReceiptAction('');
+    }
+  }
+
+  function closeReceipt() {
+    setReceiptOpen(false);
+    navigate('/ventas');
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (!sale.customer_id) { setFieldError('Selecciona el cliente de la venta.'); return; }
@@ -76,10 +160,20 @@ export default function NewSalePage() {
     setSaving(true);
     try {
       const payload = { ...sale, items: items.map(({ id, ...item }) => item) };
-      if (editing) await updateSale(saleId, payload);
-      else await createSale(payload);
+      const savedSale = editing ? await updateSale(saleId, payload) : await createSale(payload);
+      let savedReceipt = null;
+      const savedSaleId = savedSale?.id || saleId;
+      if (savedSaleId) {
+        try {
+          savedReceipt = await getSale(savedSaleId);
+        } catch {
+          // El recibo local conserva los datos de la venta si la lectura posterior falla.
+        }
+      }
+      setReceipt(savedReceipt || fallbackReceipt(savedSale));
+      setReceiptError('');
+      setReceiptOpen(true);
       setToast(editing ? 'Venta actualizada.' : 'Venta registrada.');
-      window.setTimeout(() => navigate('/ventas'), 700);
     } catch (saveError) { setFieldError(saveError.message); }
     finally { setSaving(false); }
   }
@@ -100,7 +194,10 @@ export default function NewSalePage() {
         <form id="sale-form" className="panel form-panel" onSubmit={submit}>
           <div className="form-section"><div className="form-section-heading"><span className="step-number">1</span><div><h3>Datos de la venta</h3><p>Todos los campos principales quedan guardados en la misma operación.</p></div></div>
             <div className="form-grid">
-              <label className="field"><span>Cliente</span><select required value={sale.customer_id} onChange={(event) => setSale({ ...sale, customer_id: event.target.value })}><option value="">Selecciona un cliente</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+              <div className="field-group">
+                <div className="field-label-row"><span>Cliente</span><button className="inline-field-action" type="button" disabled={!canWork} onClick={openCustomerModal}><UserPlus size={15} aria-hidden="true" /> Nuevo cliente</button></div>
+                <select required value={sale.customer_id} onChange={(event) => setSale({ ...sale, customer_id: event.target.value })}><option value="">Selecciona un cliente</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>
+              </div>
               <label className="field"><span>Fecha de la venta</span><span className="input-with-icon"><CalendarDays size={17} aria-hidden="true" /><input type="date" value={sale.operation_date} onChange={(event) => setSale({ ...sale, operation_date: event.target.value })} /></span></label>
               <label className="field"><span>Forma de pago</span><select value={sale.payment_status} onChange={(event) => setSale({ ...sale, payment_status: event.target.value })}><option value="CONTADO">Contado</option><option value="PARCIAL">Pago parcial</option><option value="FIADO">Fiado</option></select></label>
             </div>
@@ -123,6 +220,23 @@ export default function NewSalePage() {
         <aside className="panel sale-summary"><span className="eyebrow">Resumen</span><h3>{editing ? 'Venta en edición' : 'Venta nueva'}</h3><div className="summary-row"><span>Productos</span><strong>{items.length}</strong></div><div className="summary-total"><span>Total</span><strong>{cop(total)}</strong></div><p>La existencia se descuenta automáticamente al guardar y se devuelve si anulas la venta.</p></aside>
       </section>}
       <Toast message={toast} />
+      <ReceiptModal
+        open={receiptOpen}
+        receipt={receipt}
+        busyAction={receiptAction}
+        error={receiptError}
+        onClose={closeReceipt}
+        onDownload={() => runReceiptAction('download')}
+        onPrint={() => runReceiptAction('print')}
+      />
+      <Modal open={customerModalOpen} title="Crear cliente" description="El cliente quedará disponible para esta venta y para las siguientes." onClose={() => setCustomerModalOpen(false)}>
+        <form className="modal-form" onSubmit={saveCustomer}>
+          <label className="field"><span>Nombre completo o razón social</span><input autoFocus value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} placeholder="Ej. Ferretería El Roble" /></label>
+          <label className="field"><span>Teléfono (opcional)</span><input type="tel" value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} placeholder="Ej. 300 000 0000" /></label>
+          <FormError message={customerError} />
+          <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setCustomerModalOpen(false)}>Cancelar</button><button className="button button-primary" type="submit" disabled={customerSaving}>{customerSaving ? 'Guardando…' : 'Crear cliente'}</button></div>
+        </form>
+      </Modal>
     </div>
   );
 }
