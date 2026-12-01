@@ -2,17 +2,37 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, description, onClose, children }) {
+  const modalRef = useRef(null);
   const closeButtonRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    if (!open) return undefined;
-    closeButtonRef.current?.focus();
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+      return undefined;
+    }
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+
+    const firstControl = modalRef.current?.querySelector(
+      'form input:not([disabled]), form select:not([disabled]), form textarea:not([disabled]), form button:not([disabled])',
+    );
+    (firstControl || closeButtonRef.current)?.focus();
+
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current?.();
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -20,7 +40,7 @@ export default function Modal({ open, title, description, onClose, children }) {
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <section ref={modalRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-heading">
           <div>
             <h2 id="modal-title">{title}</h2>
@@ -31,6 +51,7 @@ export default function Modal({ open, title, description, onClose, children }) {
             className="icon-button"
             type="button"
             aria-label="Cerrar ventana"
+            data-modal-close="true"
             onClick={onClose}
           >
             <X size={18} aria-hidden="true" />
