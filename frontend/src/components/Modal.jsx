@@ -50,6 +50,7 @@ export default function Modal({ open, title, description, onClose, children }) {
             className="icon-button"
             type="button"
             aria-label="Cerrar ventana"
+            tabIndex={-1}
             data-modal-close="true"
             onClick={onClose}
           >
