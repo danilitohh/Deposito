@@ -1241,6 +1241,62 @@ img {
   gap: 17px;
 }
 
+.info-modal-content {
+  display: grid;
+  gap: 17px;
+}
+
+.info-modal-section {
+  display: grid;
+  gap: 7px;
+}
+
+.info-modal-section h3,
+.info-modal-section p {
+  margin: 0;
+}
+
+.info-modal-section h3 {
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.info-modal-section p,
+.info-modal-list {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.info-modal-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.info-modal-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #ead3d0;
+  border-radius: 11px;
+  padding: 12px 13px;
+  color: #7d1c22;
+  background: #fff7f5;
+}
+
+.info-modal-callout svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.info-modal-callout p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .modal-actions {
   align-items: center;
   justify-content: flex-end;

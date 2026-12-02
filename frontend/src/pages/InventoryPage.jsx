@@ -3,6 +3,7 @@ import {
   Boxes,
   CalendarDays,
   Edit3,
+  Info,
   Plus,
   Search,
   SlidersHorizontal,
@@ -69,6 +70,7 @@ export default function InventoryPage() {
   const [formError, setFormError] = useState('');
   const [productModal, setProductModal] = useState(false);
   const [movementModal, setMovementModal] = useState(false);
+  const [movementInfoOpen, setMovementInfoOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [movement, setMovement] = useState(emptyMovement);
@@ -198,6 +200,9 @@ export default function InventoryPage() {
           <p>Controla productos, unidades, costos, precios y cada movimiento de existencias.</p>
         </div>
         <div className="heading-actions">
+          <button className="button button-ghost" type="button" onClick={() => setMovementInfoOpen(true)}>
+            <Info size={17} aria-hidden="true" /> Cómo usarlo
+          </button>
           <button className="button button-ghost" type="button" disabled={!canWork || products.length === 0} onClick={() => openMovement()}>
             <SlidersHorizontal size={18} aria-hidden="true" /> Registrar movimiento
           </button>
@@ -316,6 +321,15 @@ export default function InventoryPage() {
           <FormError message={formError} />
           <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setMovementModal(false)}>Cancelar</button><button className="button button-primary" type="submit"><SlidersHorizontal size={17} aria-hidden="true" /> Guardar movimiento</button></div>
         </form>
+      </Modal>
+
+      <Modal open={movementInfoOpen} title="Cómo usar un movimiento" description="Úsalo para corregir existencias o registrar entradas y salidas especiales." onClose={() => setMovementInfoOpen(false)}>
+        <div className="info-modal-content">
+          <section className="info-modal-section"><h3>Antes de registrarlo</h3><p>Las ventas y compras normales actualizan el inventario automáticamente. Usa este formulario solo cuando el cambio no provenga de una venta o una compra.</p></section>
+          <section className="info-modal-section"><h3>La cantidad</h3><p><strong>Positiva:</strong> agrega existencias. Ejemplo: <strong>5</strong> suma cinco unidades.</p><p><strong>Negativa:</strong> retira existencias. Ejemplo: <strong>-2</strong> descuenta dos unidades.</p></section>
+          <section className="info-modal-section"><h3>Tipos disponibles</h3><ul className="info-modal-list"><li><strong>Ajuste por conteo:</strong> corrige la diferencia encontrada al contar físicamente.</li><li><strong>Daño o pérdida:</strong> registra mercancía dañada o extraviada.</li><li><strong>Uso propio:</strong> descuenta mercancía utilizada por el depósito.</li><li><strong>Devolución:</strong> registra productos que regresan o salen por una devolución.</li><li><strong>Otro:</strong> cualquier caso especial.</li></ul></section>
+          <div className="info-modal-callout"><Info size={19} aria-hidden="true" /><p>Escribe siempre el motivo y la fecha correcta. Así podrás entender después por qué cambió la existencia.</p></div>
+        </div>
       </Modal>
     </div>
   );
