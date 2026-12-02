@@ -32,12 +32,12 @@ class ProductInput(BaseModel):
     unit_id: UUID
     cost: Decimal = Field(default=0, ge=0)
     sale_price: Decimal = Field(default=0, ge=0)
-    minimum_stock: Decimal = Field(default=0, ge=0)
+    minimum_stock: Decimal = Field(default=0, ge=0, multiple_of=1)
 
 
 class SaleItemInput(BaseModel):
     product_id: UUID
-    quantity: Decimal = Field(gt=0)
+    quantity: Decimal = Field(gt=0, multiple_of=1)
     unit_price: Decimal = Field(ge=0)
     unit_cost: Decimal | None = Field(default=None, ge=0)
 
@@ -52,7 +52,7 @@ class SaleInput(BaseModel):
 
 class PurchaseItemInput(BaseModel):
     product_id: UUID
-    quantity: Decimal = Field(gt=0)
+    quantity: Decimal = Field(gt=0, multiple_of=1)
     unit_cost: Decimal = Field(ge=0)
 
 
@@ -66,7 +66,7 @@ class PurchaseInput(BaseModel):
 
 class InventoryAdjustmentInput(BaseModel):
     product_id: UUID
-    quantity_delta: Decimal
+    quantity_delta: Decimal = Field(multiple_of=1)
     reason: str = Field(min_length=1, max_length=500)
 
 
@@ -74,7 +74,7 @@ class InventoryMovementInput(BaseModel):
     product_id: UUID
     operation_date: date | None = None
     movement_type: Literal["ADJUSTMENT", "DAMAGE", "OWN_USE", "RETURN", "OTHER"] = "ADJUSTMENT"
-    quantity_delta: Decimal
+    quantity_delta: Decimal = Field(multiple_of=1)
     reason: str = Field(min_length=1, max_length=500)
 
 

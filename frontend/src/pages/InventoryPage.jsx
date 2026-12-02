@@ -136,6 +136,10 @@ export default function InventoryPage() {
       setFormError('Completa el nombre y la unidad.');
       return;
     }
+    if (form.minimum_stock === '' || !Number.isInteger(Number(form.minimum_stock)) || Number(form.minimum_stock) < 0) {
+      setFormError('El mínimo de existencias debe ser un número entero igual o mayor que cero.');
+      return;
+    }
     setFormError('');
     try {
       if (editing) await updateProduct(editing.id, form);
@@ -154,8 +158,8 @@ export default function InventoryPage() {
       setFormError('Selecciona el producto y la fecha del movimiento.');
       return;
     }
-    if (!Number(movement.quantity_delta)) {
-      setFormError('Escribe una cantidad diferente de cero. Usa negativo para retirar existencias.');
+    if (!Number.isInteger(Number(movement.quantity_delta)) || Number(movement.quantity_delta) === 0) {
+      setFormError('Escribe una cantidad entera diferente de cero. Usa negativo para retirar existencias.');
       return;
     }
     if (!movement.reason.trim()) {
@@ -293,7 +297,7 @@ export default function InventoryPage() {
           <div className="form-grid">
             <label className="field"><span>Costo unitario</span><input type="number" min="0" step="1" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} /></label>
             <label className="field"><span>Precio de venta</span><input type="number" min="0" step="1" value={form.sale_price} onChange={(event) => setForm({ ...form, sale_price: event.target.value })} /></label>
-            <label className="field"><span>Mínimo de existencias</span><input type="number" min="0" step="0.001" value={form.minimum_stock} onChange={(event) => setForm({ ...form, minimum_stock: event.target.value })} /></label>
+            <label className="field"><span>Mínimo de existencias</span><input type="number" min="0" step="1" value={form.minimum_stock} onChange={(event) => setForm({ ...form, minimum_stock: event.target.value })} /></label>
           </div>
           <FormError message={formError} />
           <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setProductModal(false)}>Cancelar</button><button className="button button-primary" type="submit">{editing ? 'Guardar cambios' : 'Agregar producto'}</button></div>
@@ -307,7 +311,7 @@ export default function InventoryPage() {
             <label className="field"><span>Fecha del movimiento</span><span className="input-with-icon"><CalendarDays size={17} aria-hidden="true" /><input type="date" value={movement.operation_date} onChange={(event) => setMovement({ ...movement, operation_date: event.target.value })} /></span></label>
             <label className="field"><span>Tipo de movimiento</span><select value={movement.movement_type} onChange={(event) => setMovement({ ...movement, movement_type: event.target.value })}>{movementTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
           </div>
-          <label className="field"><span>Cantidad</span><input type="number" step="0.001" value={movement.quantity_delta} onChange={(event) => setMovement({ ...movement, quantity_delta: event.target.value })} placeholder="Ej. 5 o -2" /></label>
+          <label className="field"><span>Cantidad</span><input type="number" step="1" value={movement.quantity_delta} onChange={(event) => setMovement({ ...movement, quantity_delta: event.target.value })} placeholder="Ej. 5 o -2" /></label>
           <label className="field"><span>Motivo</span><textarea value={movement.reason} onChange={(event) => setMovement({ ...movement, reason: event.target.value })} placeholder="Ej. Conteo físico del inventario" /></label>
           <FormError message={formError} />
           <div className="modal-actions"><button className="button button-ghost" type="button" onClick={() => setMovementModal(false)}>Cancelar</button><button className="button button-primary" type="submit"><SlidersHorizontal size={17} aria-hidden="true" /> Guardar movimiento</button></div>

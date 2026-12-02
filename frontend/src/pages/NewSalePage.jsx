@@ -152,8 +152,8 @@ export default function NewSalePage() {
     event.preventDefault();
     if (!sale.customer_id) { setFieldError('Selecciona el cliente de la venta.'); return; }
     if (!sale.operation_date) { setFieldError('Selecciona la fecha de la operación.'); return; }
-    if (!items.length || items.some((item) => !item.product_id || Number(item.quantity) <= 0 || Number(item.unit_price) < 0 || item.unit_price === '')) {
-      setFieldError('Agrega al menos un producto y revisa cantidades y precios.');
+    if (!items.length || items.some((item) => !item.product_id || !Number.isInteger(Number(item.quantity)) || Number(item.quantity) <= 0 || Number(item.unit_price) < 0 || item.unit_price === '')) {
+      setFieldError('Agrega al menos un producto. Las cantidades deben ser enteros mayores que cero y revisa los precios.');
       return;
     }
     setFieldError('');
@@ -206,7 +206,7 @@ export default function NewSalePage() {
           <div className="form-section"><div className="form-section-heading"><span className="step-number">2</span><div><h3>Productos</h3><p>Elige del inventario para usar su precio sugerido. Puedes cambiarlo antes de guardar.</p></div></div>
             {items.length === 0 ? <div className="inline-empty"><ShoppingCart size={20} aria-hidden="true" /><span>Aún no has agregado productos.</span></div> : <div className="line-items">{items.map((item, index) => <div className="line-item" key={item.id}>
               <label className="field"><span>Producto {index + 1}</span><select value={item.product_id} onChange={(event) => changeItem(item.id, 'product_id', event.target.value)}><option value="">Selecciona un producto</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {cop(product.sale_price)}</option>)}</select></label>
-              <label className="field"><span>Cantidad</span><input type="number" min="0.001" step="0.001" value={item.quantity} onChange={(event) => changeItem(item.id, 'quantity', event.target.value)} /></label>
+              <label className="field"><span>Cantidad</span><input type="number" min="1" step="1" value={item.quantity} onChange={(event) => changeItem(item.id, 'quantity', event.target.value)} /></label>
               <label className="field"><span>Precio unitario</span><input type="number" min="0" step="1" value={item.unit_price} onChange={(event) => changeItem(item.id, 'unit_price', event.target.value)} /></label>
               <button className="icon-button danger-button" type="button" aria-label={'Eliminar producto ' + (index + 1)} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}><Trash2 size={18} aria-hidden="true" /></button>
             </div>)}</div>}
