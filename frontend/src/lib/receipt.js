@@ -1,13 +1,23 @@
 import { jsPDF } from 'jspdf';
 
 const PAGE_WIDTH = 612;
-const PAGE_HEIGHT = 792;
-const MARGIN_X = 56;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
-const RED = [232, 0, 0];
 const BLACK = [20, 20, 20];
 const GRAY = [105, 105, 105];
+const RED = [242, 0, 0];
 const LIGHT_GRAY = [226, 226, 226];
+const CUSTOMER_X = 44;
+const CUSTOMER_Y = 188;
+const PRODUCT_X = 22;
+const PRODUCT_Y = 281;
+const PRODUCT_WIDTH = 568;
+const PRODUCT_HEADER_HEIGHT = 21;
+const PRODUCT_ROW_HEIGHT = 25.2;
+const PRODUCT_ROWS_PER_PAGE = 15;
+const PRODUCT_COLUMNS = [56, 278, 111, 123];
+const TOTALS_X = 55;
+const TOTALS_Y = 684;
+const TOTALS_ROW_HEIGHT = 27;
+const TOTALS_COLUMNS = [89, 134, 132, 135];
 
 const paymentLabels = {
   CONTADO: 'Contado',
@@ -54,37 +64,36 @@ function receiptCustomer(receipt) {
 }
 
 function writeCell(doc, value, x, y, width, options = {}) {
-  const text = String(value || '—');
+  if (value === '' || value === null || value === undefined) return;
+  const text = String(value);
   const lines = doc.splitTextToSize(text, Math.max(width - 10, 20));
   doc.setFont('helvetica', options.bold ? 'bold' : 'normal');
   doc.setFontSize(options.size || 9);
   doc.setTextColor(...(options.color || BLACK));
-  const textX = options.align === 'right' ? x + width - 5 : x + 5;
-  doc.text(lines[0] || '—', textX, y + 17, { align: options.align || 'left' });
+  const textX = options.align === 'right' ? x + width - 6 : x + 6;
+  doc.text(lines[0] || '—', textX, y + (options.baseline || 17), { align: options.align || 'left' });
 }
 
 function drawHeader(doc, logoDataUrl) {
   if (logoDataUrl) {
-    doc.addImage(logoDataUrl, 'PNG', PAGE_WIDTH / 2 - 58, 18, 116, 98);
+    doc.addImage(logoDataUrl, 'PNG', PAGE_WIDTH / 2 - 70, 0, 140, 130);
   }
 
   doc.setTextColor(...BLACK);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text('DEPOSITO LA Y', PAGE_WIDTH / 2, 132, { align: 'center' });
+  doc.setFontSize(19);
+  doc.text('DEPOSITO LA Y', PAGE_WIDTH / 2, 139, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text('Todo para la construcción', PAGE_WIDTH / 2, 146, { align: 'center' });
+  doc.text('Todo para la construcción', PAGE_WIDTH / 2, 154, { align: 'center' });
   doc.setFontSize(10);
-  doc.text('NIT: 15 327 915-3', PAGE_WIDTH / 2, 160, { align: 'center' });
+  doc.text('NIT: 15 327 915-3', PAGE_WIDTH / 2, 169, { align: 'center' });
 }
 
 function drawCustomerTable(doc, receipt) {
   const customer = receiptCustomer(receipt);
-  const x = MARGIN_X;
-  const y = 174;
-  const rowHeight = 25;
-  const columns = [70, 200, 70, CONTENT_WIDTH - 340];
+  const rowHeight = 28;
+  const columns = [78, 222, 79, 133];
   const rows = [
     ['Cliente:', customer.name || '—', 'Fecha:', formatReceiptDate(receipt.operation_date)],
     ['Cédula:', customer.document || '—', 'Teléfono:', customer.phone || '—'],
@@ -94,11 +103,12 @@ function drawCustomerTable(doc, receipt) {
   doc.setLineWidth(0.8);
   doc.setDrawColor(...BLACK);
   rows.forEach((row, rowIndex) => {
-    let cellX = x;
+    let cellX = CUSTOMER_X;
     row.forEach((value, columnIndex) => {
       const width = columns[columnIndex];
-      doc.rect(cellX, y + rowIndex * rowHeight, width, rowHeight);
-      writeCell(doc, value, cellX, y + rowIndex * rowHeight, width, {
+      const cellY = CUSTOMER_Y + rowIndex * rowHeight;
+      doc.rect(cellX, cellY, width, rowHeight, 'S');
+      writeCell(doc, value, cellX, cellY, width, {
         bold: columnIndex === 0 || columnIndex === 2,
       });
       cellX += width;
@@ -106,88 +116,73 @@ function drawCustomerTable(doc, receipt) {
   });
 }
 
-function drawWatermark(doc) {
-  doc.setTextColor(247, 231, 231);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(58);
-  doc.text('DEPOSITO', PAGE_WIDTH / 2, 520, { align: 'center' });
-  doc.setFontSize(44);
-  doc.text('LAY', PAGE_WIDTH / 2, 565, { align: 'center' });
+function drawWatermark(doc, logoDataUrl, y) {
+  if (!logoDataUrl) return;
+
+  try {
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.11 }));
+    doc.addImage(logoDataUrl, 'PNG', PRODUCT_X + 8, y + 18, PRODUCT_WIDTH - 16, 365);
+    doc.restoreGraphicsState();
+  } catch {
+    // El talonario sigue siendo legible si el visor PDF no admite opacidad.
+  }
 }
 
-function drawTableHeader(doc, y) {
-  const columns = [52, 250, 100, CONTENT_WIDTH - 402];
+function drawProductHeader(doc, y) {
+  let cellX = PRODUCT_X;
   const labels = ['Cant.', 'Descripción', 'V. Unitario', 'Total'];
-  let x = MARGIN_X;
 
   doc.setFillColor(...RED);
   doc.setDrawColor(...BLACK);
-  doc.rect(MARGIN_X, y, CONTENT_WIDTH, 24, 'F');
+  doc.rect(PRODUCT_X, y, PRODUCT_WIDTH, PRODUCT_HEADER_HEIGHT, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   labels.forEach((label, index) => {
-    doc.text(label, x + 6, y + 16);
-    x += columns[index];
-    if (index < labels.length - 1) doc.line(x, y, x, y + 24);
+    doc.text(label, cellX + 5, y + 14);
+    cellX += PRODUCT_COLUMNS[index];
+    if (index < labels.length - 1) doc.line(cellX, y, cellX, y + PRODUCT_HEADER_HEIGHT);
   });
-  return columns;
 }
 
-function drawItemsTable(doc, items) {
-  let y = 264;
-  let columns = drawTableHeader(doc, y);
-  y += 24;
+function drawProductTable(doc, items, y, logoDataUrl) {
+  drawWatermark(doc, logoDataUrl, y);
+  drawProductHeader(doc, y);
 
-  const rows = items.length ? items : [{ quantity: '', description: 'Sin productos', unitPrice: 0, total: 0 }];
-  rows.forEach((item) => {
-    if (y + 24 > 640) {
-      doc.addPage();
-      y = 52;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.setTextColor(...BLACK);
-      doc.text('Recibo de venta · continuación', MARGIN_X, 32);
-      columns = drawTableHeader(doc, y);
-      y += 24;
-    }
+  const rows = Array.from({ length: PRODUCT_ROWS_PER_PAGE }, (_, index) => items[index] || null);
+  rows.forEach((item, rowIndex) => {
+    const rowY = y + PRODUCT_HEADER_HEIGHT + rowIndex * PRODUCT_ROW_HEIGHT;
+    let cellX = PRODUCT_X;
+    const values = item
+      ? [
+        `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`,
+        item.description,
+        formatReceiptCurrency(item.unitPrice),
+        formatReceiptCurrency(item.total),
+      ]
+      : ['', '', '', ''];
 
-    let x = MARGIN_X;
-    const values = [
-      item.quantity === '' ? '' : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`,
-      item.description,
-      formatReceiptCurrency(item.unitPrice),
-      formatReceiptCurrency(item.total),
-    ];
     doc.setDrawColor(...BLACK);
     doc.setTextColor(...BLACK);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    values.forEach((value, index) => {
-      doc.rect(x, y, columns[index], 24);
-      const align = index >= 2 ? 'right' : 'left';
-      const textX = align === 'right' ? x + columns[index] - 6 : x + 6;
-      doc.text(String(value || ''), textX, y + 16, { align });
-      x += columns[index];
+    values.forEach((value, columnIndex) => {
+      const width = PRODUCT_COLUMNS[columnIndex];
+      doc.rect(cellX, rowY, width, PRODUCT_ROW_HEIGHT, 'S');
+      if (value) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        const align = columnIndex >= 2 ? 'right' : 'left';
+        const textX = align === 'right' ? cellX + width - 6 : cellX + 6;
+        doc.text(String(value), textX, rowY + 16, { align });
+      }
+      cellX += width;
     });
-    y += 24;
   });
 
-  return y;
+  return y + PRODUCT_HEADER_HEIGHT + PRODUCT_ROWS_PER_PAGE * PRODUCT_ROW_HEIGHT;
 }
 
 function drawTotals(doc, receipt, y) {
-  if (y + 118 > PAGE_HEIGHT - 35) {
-    doc.addPage();
-    y = 48;
-  } else {
-    y += 14;
-  }
-
-  const x = 86;
-  const width = 440;
-  const columns = [80, 120, 120, width - 320];
-  const rowHeight = 25;
   const total = Number(receipt.total || 0);
   const rows = [
     ['Subtotal:', formatReceiptCurrency(total), 'Firma Cliente:', '________________'],
@@ -196,47 +191,80 @@ function drawTotals(doc, receipt, y) {
   ];
 
   rows.forEach((row, rowIndex) => {
-    let cellX = x;
+    let cellX = TOTALS_X;
+    const cellY = y + rowIndex * TOTALS_ROW_HEIGHT;
     row.forEach((value, columnIndex) => {
-      const cellY = y + rowIndex * rowHeight;
-      doc.setFillColor(...(rowIndex === 2 && columnIndex < 2 ? LIGHT_GRAY : [255, 255, 255]));
+      const width = TOTALS_COLUMNS[columnIndex];
+      const isTotalCell = rowIndex === 2 && columnIndex < 2;
+      doc.setFillColor(...(isTotalCell ? LIGHT_GRAY : [255, 255, 255]));
       doc.setDrawColor(...BLACK);
-      doc.rect(cellX, cellY, columns[columnIndex], rowHeight, rowIndex === 2 && columnIndex < 2 ? 'FD' : 'S');
-      writeCell(doc, value, cellX, cellY, columns[columnIndex], {
+      doc.rect(cellX, cellY, width, TOTALS_ROW_HEIGHT, isTotalCell ? 'FD' : 'S');
+      writeCell(doc, value, cellX, cellY, width, {
         bold: rowIndex === 2 || columnIndex === 0 || columnIndex === 2,
         align: columnIndex === 1 || columnIndex === 3 ? 'right' : 'left',
       });
-      cellX += columns[columnIndex];
+      cellX += width;
     });
   });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(...GRAY);
-  doc.text(`Forma de pago: ${paymentLabels[receipt.payment_status] || 'Contado'}`, x, y + 91);
-  doc.text('Gracias por su compra', 12, PAGE_HEIGHT - 16);
+  doc.text(`Forma de pago: ${paymentLabels[receipt.payment_status] || 'Contado'}`, TOTALS_X, y + 96);
+}
+
+function drawContinuationHeader(doc) {
+  doc.setTextColor(...BLACK);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('Recibo de venta · continuación', PRODUCT_X, 40);
 }
 
 function createDocument(receipt, logoDataUrl) {
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
-  drawHeader(doc, logoDataUrl);
-  drawCustomerTable(doc, receipt);
-  drawWatermark(doc);
-  const y = drawItemsTable(doc, getReceiptItems(receipt));
-  drawTotals(doc, receipt, y);
+  const items = getReceiptItems(receipt);
+  let remainingItems = items;
+  let pageIndex = 0;
+
+  while (true) {
+    if (pageIndex === 0) {
+      drawHeader(doc, logoDataUrl);
+      drawCustomerTable(doc, receipt);
+    } else {
+      doc.addPage();
+      drawContinuationHeader(doc);
+    }
+
+    const tableY = pageIndex === 0 ? PRODUCT_Y : 64;
+    const pageItems = remainingItems.slice(0, PRODUCT_ROWS_PER_PAGE);
+    const tableEnd = drawProductTable(doc, pageItems, tableY, logoDataUrl);
+    remainingItems = remainingItems.slice(pageItems.length);
+
+    if (remainingItems.length === 0) {
+      drawTotals(doc, receipt, pageIndex === 0 ? TOTALS_Y : tableEnd + 12);
+      break;
+    }
+
+    pageIndex += 1;
+  }
+
   return doc;
 }
 
 async function loadLogo() {
-  const response = await fetch('/branding/logo.png');
-  if (!response.ok) throw new Error('No se pudo cargar el logo del recibo.');
-  const blob = await response.blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('No se pudo preparar el logo del recibo.'));
-    reader.readAsDataURL(blob);
-  });
+  const paths = ['/branding/logo-transparent.png', '/branding/logo.png'];
+  for (const path of paths) {
+    const response = await fetch(path);
+    if (!response.ok) continue;
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('No se pudo preparar el logo del recibo.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  throw new Error('No se pudo cargar el logo del recibo.');
 }
 
 export async function createReceiptPdf(receipt) {
